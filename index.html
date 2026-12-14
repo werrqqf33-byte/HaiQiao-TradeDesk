@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'"
+    />
+    <title>海桥 · HaiQiao Trade Desk</title>
+    <link rel="stylesheet" href="desk.css" />
+    <script defer src="trade.js"></script>
+    <script defer src="desk.js"></script>
+  </head>
+  <body>
+    <aside id="bootWarning">请完整解压所有文件再打开。 Please extract all files before opening.</aside>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
+            <rect width="40" height="40" rx="12" fill="#00695d" />
+            <path
+              fill="none"
+              stroke="#fff"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              d="M6 23Q20 3 34 23M11 18v8m18-8v8M6 28q4-3 7 0t7 0 7 0 7 0"
+            />
+            <circle cx="20" cy="10" r="3" fill="#ffcc79" />
+          </svg>
+          海桥 <small>HAIQIAO</small>
+        </div>
+        <nav>
+          <button data-tab="today" class="active" data-en="Overview">今日跟进</button>
+          <button data-tab="intent" data-en="Inquiries">询盘分析</button>
+          <button data-tab="brief" data-en="Sourcing">采购需求单</button>
+          <button data-tab="posts" data-en="Content">文案与排期</button>
+        </nav>
+        <div class="actions">
+          <button id="demo" data-en="Try demo">体验示例</button>
+          <button id="language" lang="en">English</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <p id="banner" role="status" hidden></p>
+      <section id="today">
+        <div class="spread">
+          <div>
+            <small id="date"></small>
+            <h1 data-en="Sales desk">外贸工作台</h1>
+          </div>
+          <div class="actions">
+            <button id="report" data-en="Daily summary">导出日报</button
+            ><button id="addLead" class="primary" data-en="+ New contact">＋ 新增客户</button>
+          </div>
+        </div>
+        <div class="stats">
+          <button data-filter="due">
+            <span data-en="Due through today">今日及逾期跟进</span><strong id="dueCount">0</strong>
+          </button>
+          <button data-filter="active">
+            <span data-en="Open leads">进行中客户</span><strong id="activeCount">0</strong>
+          </button>
+          <button data-filter="all">
+            <span data-en="All contacts">全部客户</span><strong id="totalCount">0</strong>
+          </button>
+          <button data-tab="posts">
+            <span data-en="Scheduled posts">待发内容</span><strong id="postCount">0</strong>
+          </button>
+        </div>
+        <div class="panel">
+          <div class="spread">
+            <h2 data-en="Contacts">客户跟进</h2>
+            <div class="filters">
+              <input
+                id="search"
+                type="search"
+                aria-label="Search contacts"
+                placeholder="搜索客户、产品或备注"
+              />
+              <select id="filter" aria-label="Contact filter">
+                <option value="all" data-en="All contacts">全部客户</option>
+                <option value="due" data-en="Due">今日及逾期</option>
+                <option value="active" data-en="Open">进行中</option>
+                <option value="blocked" data-en="Do not contact">勿联系</option>
+              </select>
+            </div>
+          </div>
+          <div id="leads"></div>
+        </div>
+      </section>
+      <section id="intent" hidden>
+        <h1 data-en="Review an inquiry">询盘分析</h1>
+        <div class="grid">
+          <div class="panel stack">
+            <label
+              ><span data-en="Paste a post or inquiry">粘贴帖子或询盘原文</span
+              ><textarea id="sourceText" rows="8" maxlength="4200" spellcheck="false"></textarea>
+            </label>
+            <div class="actions">
+              <button id="example" data-en="Try a fictional example">填入虚构示例</button
+              ><button id="clearText" data-en="Clear">清空</button>
+            </div>
+            <p data-en="Local rules only. This text is not saved automatically.">
+              仅在本地按关键词判断，不自动保存原文。
+            </p>
+          </div>
+          <div class="panel stack" aria-live="polite">
+            <small data-en="Review before responding">联系前请核实上下文及对方意愿</small>
+            <h2 id="kind"></h2>
+            <p id="terms"></p>
+            <p id="advice"></p>
+            <blockquote id="question"></blockquote>
+            <div class="actions">
+              <button id="leadFromText" class="primary" data-en="Create a contact">新建客户</button
+              ><button data-tab="brief" data-en="Prepare a brief">准备需求单</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="brief" hidden>
+        <h1 data-en="Sourcing brief">采购需求单</h1>
+        <div class="panel grid">
+          <label
+            ><span data-en="Service">业务类型</span
+            ><select id="scope"></select
+          ></label>
+          <label><span data-en="Product">产品名称</span><input id="product" maxlength="180" /></label>
+          <label><span data-en="Trial quantity">试单数量</span><input id="qty" maxlength="100" /></label>
+          <label><span data-en="Destination">目的地</span><input id="dest" maxlength="160" /></label>
+          <label
+            ><span data-en="Target arrival">期望到货时间</span><input id="timeline" maxlength="100"
+          /></label>
+          <label
+            ><span data-en="Specifications and packaging">规格与包装</span
+            ><input id="spec" maxlength="600"
+          /></label>
+        </div>
+        <p data-en="Your entries are used as typed. Review both drafts before sharing.">
+          输入内容保留原文，请核对后再自行发送。
+        </p>
+        <div class="grid">
+          <div class="panel stack">
+            <h2 data-en="Buyer confirmation · EN">买家确认 · 英文</h2>
+            <textarea aria-label="Buyer confirmation" id="buyer" rows="11"></textarea
+            ><button data-copy="buyer" data-en="Copy draft">复制草稿</button>
+          </div>
+          <div class="panel stack">
+            <h2 data-en="Supplier request · ZH">工厂询价 · 中文</h2>
+            <textarea aria-label="Supplier request" id="factory" rows="11"></textarea
+            ><button data-copy="factory" data-en="Copy draft">复制草稿</button>
+          </div>
+        </div>
+      </section>
+      <section id="posts" hidden>
+        <div class="spread">
+          <h1 data-en="Content planner">文案与排期</h1>
+          <button id="ical" data-en="Export calendar (.ics)">导出日历 (.ics)</button>
+        </div>
+        <div class="grid">
+          <form id="planner" class="panel stack">
+            <h2 data-en="Draft a post">起草文案</h2>
+            <label
+              ><span data-en="Product in the target language">产品名称（目标语言）</span
+              ><input id="postProduct" required maxlength="160"
+            /></label>
+            <label
+              ><span data-en="Key selling point">产品特点</span><input id="feature" maxlength="280"
+            /></label>
+            <div class="actions">
+              <select id="postLang" aria-label="Post language"></select
+              ><button type="button" id="generate" data-en="Use template">套用模板</button>
+            </div>
+            <textarea
+              id="content"
+              aria-label="Draft"
+              required
+              rows="5"
+              maxlength="4200"
+              dir="auto"
+            ></textarea>
+            <label
+              ><span data-en="Channel">渠道</span
+              ><select id="channel"></select
+            ></label>
+            <label
+              ><span data-en="Scheduled time (local)">计划发布时间（本机时区）</span
+              ><input type="datetime-local" required id="at"
+            /></label>
+            <button class="primary" data-en="Schedule locally">加入本地排期</button>
+          </form>
+          <div class="panel">
+            <h2 data-en="Publishing schedule">发布计划</h2>
+            <p data-en="Reminders only. You publish manually.">只记录计划，不会自动发布。</p>
+            <div id="queue"></div>
+          </div>
+        </div>
+      </section>
+      <footer>
+        <div>
+          <b data-en="Local workspace">本机工作区</b>
+          <p data-en="Browser data and exports are unencrypted. Keep backups private.">
+            浏览器数据和导出文件均未加密，请妥善保管。
+          </p>
+        </div>
+        <div class="actions">
+          <button id="csv" data-en="Contacts CSV">客户 CSV</button
+          ><button id="backup" data-en="Backup JSON">备份 JSON</button
+          ><button id="restore" data-en="Restore">恢复备份</button>
+          <input id="file" type="file" accept=".json" hidden />
+        </div>
+      </footer>
+    </main>
+    <dialog id="edit">
+      <form id="contact" class="stack" autocomplete="off">
+        <div class="spread">
+          <h2 id="editTitle"></h2>
+          <button type="button" data-close aria-label="Close">×</button>
+        </div>
+        <div class="grid">
+          <label
+            ><span data-en="Contact or alias">客户或代号</span><input id="name" required maxlength="100"
+          /></label>
+          <label><span data-en="Product">询盘产品</span><input id="item" maxlength="160" /></label>
+          <label><span data-en="Market">目标市场</span><input id="market" maxlength="100" /></label>
+          <label
+            ><span data-en="Channel">来源渠道</span
+            ><select id="origin"></select
+          ></label>
+          <label
+            ><span data-en="Stage">客户阶段</span
+            ><select id="stage"></select
+          ></label>
+          <label
+            ><span data-en="Contact preference">联系意愿</span
+            ><select id="permission"></select
+          ></label>
+          <label><span data-en="Follow-up date">下次跟进日期</span><input id="due" type="date" /></label>
+          <label><span data-en="Next action">下一步</span><input id="task" maxlength="200" /></label>
+        </div>
+        <label
+          ><span data-en="Notes">备注</span><textarea id="note" maxlength="4200" rows="3"></textarea>
+        </label>
+        <div class="spread">
+          <button type="button" id="remove" class="danger" data-en="Delete contact">删除客户</button
+          ><button type="submit" class="primary" data-en="Save contact">保存客户</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="reply">
+      <div class="stack">
+        <div class="spread">
+          <h2 data-en="Reply drafts">多语言回复</h2>
+          <button data-close aria-label="Close">×</button>
+        </div>
+        <div class="grid">
+          <select id="replyLang" aria-label="Reply language"></select
+          ><select id="scene" aria-label="Reply template"></select>
+        </div>
+        <textarea id="draft" aria-label="Reply" rows="6" dir="auto"></textarea>
+        <p data-en="Check consent, names and product wording before copying. No message is sent.">
+          请自行核实联系意愿、称呼和产品名。只生成草稿，不发送。
+        </p>
+        <button class="primary" data-copy="draft" data-en="Copy draft">复制草稿</button>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <noscript>请启用 JavaScript。 Please enable JavaScript.</noscript>
+  </body>
+</html>

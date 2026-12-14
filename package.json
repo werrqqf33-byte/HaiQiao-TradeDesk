@@ -1,0 +1,9 @@
+{
+  "name": "haiqiao-trade-desk",
+  "version": "1.0.0",
+  "description": "An offline, bilingual workspace for trade inquiries, follow-ups and content planning.",
+  "license": "MIT",
+  "private": true,
+  "scripts": { "test": "node --test trade.test.cjs" },
+  "engines": { "node": ">=18" }
+}
