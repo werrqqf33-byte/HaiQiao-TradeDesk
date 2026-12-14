@@ -1,0 +1,13 @@
+# Keep local workspaces, exports and credentials out of commits.
+*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/desk.css
+!/desk.js
+!/index.html
+!/package.json
+!/trade.js
+!/trade.test.cjs
+!/hq-welcome.png
+!/hq.png

@@ -13,13 +13,20 @@ const uid = () =>
   crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
 const key = "haiqiao.opensource.offline.v1";
 const empty = () => ({ version: 1, leads: [], posts: [] });
+const hostedDemo = location.protocol.startsWith("http") && !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
 let raw = null,
   local = empty(),
   sample = null,
   unavailable = false;
-let editId, recipient, toastTimer;
+let editId, recipient, toastTimer, lastMove;
 
-try {
+if (hostedDemo) {
+  // Online visitors always work on a disposable copy. Never read an offline customer list.
+  sample = examples();
+  $("demo-strip").hidden = false;
+  $("demo").hidden = true;
+  document.querySelector("footer").hidden = true;
+} else try {
   raw = localStorage.getItem(key);
   if (raw !== null) local = validate(JSON.parse(raw));
 } catch {
@@ -38,7 +45,7 @@ function save(next) {
     alert(tr("字段不完整或格式不正确。", "Check the fields and date format."));
     return false;
   }
-  if (sample) sample = clean;
+  if (hostedDemo || sample) sample = clean;
   else {
     if (!unavailable) {
       try {
@@ -66,6 +73,7 @@ function save(next) {
     }
     local = clean;
   }
+  lastMove = null;
   render();
   return true;
 }
@@ -93,7 +101,7 @@ function examples() {
         "quoted",
         -1,
         "allowed",
-        tr("核对试单报价", "Check trial quote"),
+        tr("核对 250 个帆布袋的试单报价", "Check the trial quote for 250 bags"),
       ),
       lead("Demo B", "Tea cups", "FR", "new", 0, "unknown", tr("确认杯子容量", "Confirm capacity")),
       lead(
@@ -154,7 +162,7 @@ function language() {
     el.textContent = tr(el.dataset.zh, el.dataset.en);
   }
   $("language").textContent = tr("English", "中文");
-  $("search").placeholder = tr("搜索客户、产品或备注", "Search contacts or products");
+  $("search").placeholder = tr("搜索客户、产品或备注", "Search contacts");
   options("stage", stages, stageLabels());
   options(
     "permission",
@@ -184,22 +192,46 @@ function language() {
 
 function go(tab) {
   for (const s of all("main > section")) s.hidden = s.id !== tab;
-  for (const b of all("nav button")) b.classList.toggle("active", b.dataset.tab === tab);
+  for (const b of all("nav button")) {
+    b.classList.toggle("active", b.dataset.tab === tab);
+    if (b.dataset.tab === tab) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
   render();
   window.scrollTo(0, 0);
 }
 function render() {
   const { leads, posts } = db();
+  const welcome = !sample && !leads.length && !posts.length;
+  $("welcome").hidden = !welcome;
+  document.querySelector(".stats").hidden = welcome;
+  $("contactPanel").hidden = welcome;
+  $("report").hidden = welcome;
+  $("followCalendar").hidden = welcome;
+  $("followCalendar").disabled = !leads.some((c) => active(c) && c.due);
+  $("followCalendar").title = tr(
+    "导出所有进行中客户的跟进日期与每日人数，逾期归入今天。仅含数量，不含客户详情。",
+    "Export daily counts for all dated open leads. Overdue tasks count toward today. No contact details.",
+  );
+  $("changeNotice").hidden = !lastMove;
+  $("changeLabel").textContent = lastMove
+    ? lastMove.name + tr(" 的跟进已移至 ", " · Follow-up moved to ") + lastMove.date
+    : "";
   $("banner").hidden = !sample && !unavailable;
   $("banner").textContent = sample
     ? tr(
-        "演示中 · 使用虚构数据，退出示例后更改会丢弃。",
-        "Demo · Fictional records. Changes are discarded on exit.",
+        "示例模式 · 试试查看到期客户，把一项跟进移到明天。所有记录均为虚构，退出后更改会丢弃。",
+        "Demo · Filter by due date and move a task to tomorrow. These fictional records reset on exit.",
       )
     : tr(
         "浏览器存储不可用或数据异常。当前仅临时保存，请及时导出。",
         "Storage unavailable or unreadable. Changes are temporary. Export a backup.",
       );
+  if (hostedDemo)
+    $("banner").textContent = tr(
+      "试一试 · 选择「今日及逾期跟进」，把一项跟进移到明天，再撤销。",
+      "Try it · Filter by due date, move one follow-up to tomorrow, then undo.",
+    );
   $("demo").textContent = sample ? tr("退出示例", "Exit demo") : tr("体验示例", "Try demo");
   $("restore").disabled = Boolean(sample);
   $("date").textContent = new Date().toLocaleDateString(en ? "en-GB" : "zh-CN", {
@@ -217,6 +249,10 @@ function render() {
 function renderLeads() {
   const filter = $("filter").value,
     query = $("search").value.toLowerCase().trim();
+  for (const button of all("[data-filter]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
+  }
+  const today = day();
   const list = db()
     .leads.filter((c) => {
       const pass =
@@ -258,28 +294,46 @@ function renderLeads() {
       info = node("div"),
       next = node("div", undefined, "next");
     const blocked = c.permission === "blocked";
-    info.append(
+    const title = node("div", undefined, "actions");
+    title.append(
       node("h3", c.name),
-      node("p", [c.market, c.item, c.origin].filter(Boolean).join(" · ")),
       node(
         "span",
         blocked ? tr("勿联系", "Do not contact") : stageName(c),
         blocked ? "tag stop" : "tag",
       ),
     );
-    if (active(c))
+    info.append(title, node("p", [c.market, c.item, c.origin].filter(Boolean).join(" · ")));
+    if (active(c)) {
+      let label = c.due || tr("未排期", "Unscheduled");
+      if (due(c, today))
+        label = (c.due === today ? tr("今天", "Today") : tr("逾期", "Overdue")) + " · " + c.due;
       next.append(
-        node("b", c.due || tr("未排期", "Unscheduled"), due(c) ? "late" : ""),
+        node("b", label, due(c, today) ? (c.due === today ? "dueToday" : "late") : ""),
         node("p", c.task),
       );
-    else next.append(node("p", tr("已暂停跟进", "Follow-up paused")));
+    } else next.append(node("p", tr("已暂停跟进", "Follow-up paused")));
     const actions = node("div", undefined, "actions");
+    if (due(c, today))
+      actions.append(action(tr("移到明天", "Move to tomorrow"), () => moveToTomorrow(c), "defer"));
     if (!blocked) actions.append(action(tr("回复草稿", "Draft reply"), () => openReply(c)));
     actions.append(action(tr("编辑", "Edit"), () => openLead(c)));
     row.append(info, next, actions);
     root.append(row);
   }
 }
+function moveToTomorrow(c) {
+  const before = db();
+  const leads = deferFollowUp(before.leads, c.id);
+  if (leads === before.leads) return render();
+  if (!save({ ...before, leads })) return;
+  lastMove = { before, name: c.name, date: leads.find((x) => x.id === c.id).due };
+  render();
+  $("undoMove").focus();
+}
+$("undoMove").onclick = () => {
+  if (lastMove && save(lastMove.before)) toast(tr("已撤销改期", "Original date restored"));
+};
 function resetFilter(filter = "all") {
   $("search").value = "";
   $("filter").value = filter;
@@ -510,6 +564,12 @@ $("ical").onclick = () => {
   if (!db().posts.some((p) => !p.done)) return toast(tr("暂无待发内容", "No scheduled posts"));
   download("schedule", "ics", calendar(db().posts), "text/calendar");
 };
+$("followCalendar").onclick = () => {
+  const result = followUpCalendar(db().leads, tr("zh", "en"));
+  if (!result) return toast(tr("暂无跟进日期", "No follow-ups scheduled"));
+  download("follow-ups", "ics", result, "text/calendar");
+  toast(tr("导出每日人数，逾期归入今天。请手动导入日历。", "Daily counts exported. Overdue tasks count toward today. Import the file into your calendar."));
+};
 $("csv").onclick = () => download("contacts", "csv", csvText(db().leads), "text/csv");
 $("backup").onclick = () =>
   download("backup", "json", JSON.stringify(db(), null, 2), "application/json");
@@ -540,8 +600,15 @@ $("file").onchange = async (e) => {
     alert(tr("无法导入，请检查本版本的 JSON 备份。", "Could not load this edition's JSON backup."));
   }
 };
-$("demo").onclick = () => {
+$("demo").onclick = $("startDemo").onclick = () => {
+  if (hostedDemo) return;
+  const hasDraft =
+    all("#brief input, #planner input, #planner textarea, #sourceText").some((el) => el.value) ||
+    $("scope").selectedIndex !== 0 ||
+    $("buyer").value !== draftBrief({}).english ||
+    $("factory").value !== draftBrief({}).factory;
   if (
+    (sample || hasDraft) &&
     !confirm(
       sample
         ? tr(
@@ -555,6 +622,7 @@ $("demo").onclick = () => {
     )
   )
     return;
+  lastMove = null;
   sample = sample ? null : examples();
   $("planner").reset();
   for (const id of ["product", "qty", "dest", "timeline", "spec", "sourceText", "draft"])
@@ -569,7 +637,7 @@ $("language").onclick = () => {
   en = !en;
   language();
 };
-$("addLead").onclick = () => openLead();
+$("addLead").onclick = $("firstLead").onclick = () => openLead();
 $("search").oninput = $("filter").onchange = renderLeads;
 for (const b of all("[data-tab]")) b.onclick = () => go(b.dataset.tab);
 for (const b of all("[data-filter]")) b.onclick = () => resetFilter(b.dataset.filter);

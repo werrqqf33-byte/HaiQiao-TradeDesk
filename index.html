@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
+    <meta name="description" content="海桥外贸工作台。用虚构询盘体验跟进、改期、日历导出与采购单。" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
@@ -14,6 +15,12 @@
     <script defer src="desk.js"></script>
   </head>
   <body>
+<aside id="demo-strip" hidden>
+  <span id="demo-info" data-en="Demo · Use fictional examples only. Reload to reset.">在线演示 · 请只用虚构资料，刷新后重置</span>
+  <span><a id="demo-zip" data-en="Download ZIP" href="https://github.com/werrqqf33-byte/HaiQiao-TradeDesk/archive/refs/heads/main.zip" rel="noreferrer">下载离线版</a>
+  <a href="https://github.com/werrqqf33-byte/HaiQiao-TradeDesk" target="_blank" rel="noreferrer">GitHub</a>
+  <a id="demo-issues" data-en="Feedback" href="https://github.com/werrqqf33-byte/HaiQiao-TradeDesk/issues" target="_blank" rel="noreferrer">反馈</a></span>
+</aside>
     <aside id="bootWarning">请完整解压所有文件再打开。 Please extract all files before opening.</aside>
     <header>
       <div class="wrap bar">
@@ -52,8 +59,57 @@
             <h1 data-en="Sales desk">外贸工作台</h1>
           </div>
           <div class="actions">
-            <button id="report" data-en="Daily summary">导出日报</button
-            ><button id="addLead" class="primary" data-en="+ New contact">＋ 新增客户</button>
+            <button id="followCalendar" data-en="Follow-up calendar">跟进日历</button>
+            <button id="report" data-en="Daily summary">导出日报</button>
+            <button id="addLead" class="primary" data-en="+ New contact">＋ 新增客户</button>
+          </div>
+        </div>
+        <div id="welcome" hidden>
+          <div class="intro">
+            <div>
+              <small data-en="OFFLINE  /  NO ACCOUNT NEEDED">离线使用　/　无需注册</small>
+              <h2 data-en="Take an inquiry from quote to follow-up.">接到询盘，安排好下一步。</h2>
+              <p data-en="Try a fictional order for 250 canvas bags. Check the quote, draft a reply and schedule your next follow-up.">
+                用一笔 250 个帆布袋的模拟订单，体验核对报价、起草回复和安排跟进。
+              </p>
+              <div class="actions">
+                <button id="startDemo" data-en="Open demo →">体验示例 →</button>
+                <button data-tab="intent" data-en="Review an inquiry">分析自己的询盘</button>
+              </div>
+            </div>
+            <svg viewBox="0 0 440 280" fill="none" aria-hidden="true">
+              <circle cx="281" cy="115" r="79" fill="#ffcb7c" />
+              <path d="M35 177H437M0 195H402M42 220H429M74 243H322M180 259H378" stroke="#54988e" stroke-width="2" />
+              <path d="M7 148Q123 136 140 42Q232 210 418 73M131 171V45H149V171M14 148H439" stroke="#83c9b9" stroke-width="5" />
+              <path d="M54 146V138M78 146V127M102 146V111M126 146V83M170 146V85M196 146V110M222 146V126M248 146V132M274 146V135M300 146V132M326 146V124M352 146V115M378 146V102M404 146V86" stroke="#83c9b9" stroke-width="2" />
+              <path d="M81 63q9-5 17 4q5-9 16-7M337 44q8-7 15 0q8-10 18-8M368 62q5-5 10 0q4-6 10-5" stroke="#fde3ac" stroke-width="3" stroke-linecap="round" />
+              <path d="M122 180V116H102V105H169V117H156V180" fill="#ecf8eb" />
+              <path d="M111 110H162M128 130H148M128 142H148M127 104V88" stroke="#143c3f" stroke-width="4" />
+              <path d="M170 174V147H224V174M288 174V148H342V174" fill="#f08c60" />
+              <path d="M229 174V147H283V174" fill="#a8d9c4" />
+              <path d="M205 142V117H259V142M264 142V117H318V142" fill="#ffe9aa" />
+              <path d="M80 172H342L357 159H393L353 211H100Z" fill="#11373c" />
+              <path d="M97 204H359L352 214H104Z" fill="#ee9869" />
+              <path d="M113 184H155M339 185H357" stroke="#a8d9c4" stroke-width="5" stroke-dasharray="5 6" />
+              <path d="M70 216H370M97 228H217M255 228H346M203 240H278" stroke="#a8d9c4" stroke-width="4" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="steps">
+            <button data-tab="intent">
+              <small>01</small>
+              <b data-en="Review an inquiry →">识别采购意向 →</b>
+              <span data-en="Check buying signals and contact preferences.">粘贴客户原话，核对采购意图与联系意愿。</span>
+            </button>
+            <button data-tab="brief">
+              <small>02</small>
+              <b data-en="Prepare a sourcing brief →">准备采购需求单 →</b>
+              <span data-en="Write a buyer confirmation and a supplier request.">生成英文买家确认稿和中文工厂询价稿。</span>
+            </button>
+            <button id="firstLead">
+              <small>03</small>
+              <b data-en="Plan a follow-up →">安排客户跟进 →</b>
+              <span data-en="Set a date and add the daily count to your calendar.">记下跟进日期，把每日待办数量导入日历。</span>
+            </button>
           </div>
         </div>
         <div class="stats">
@@ -70,7 +126,7 @@
             <span data-en="Scheduled posts">待发内容</span><strong id="postCount">0</strong>
           </button>
         </div>
-        <div class="panel">
+        <div class="panel" id="contactPanel">
           <div class="spread">
             <h2 data-en="Contacts">客户跟进</h2>
             <div class="filters">
@@ -87,6 +143,10 @@
                 <option value="blocked" data-en="Do not contact">勿联系</option>
               </select>
             </div>
+          </div>
+          <div id="changeNotice" class="spread" role="status" hidden>
+            <span id="changeLabel"></span>
+            <button id="undoMove" data-en="Undo">撤销</button>
           </div>
           <div id="leads"></div>
         </div>

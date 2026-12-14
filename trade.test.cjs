@@ -8,6 +8,8 @@ const {
   phrases,
   replyText,
   due,
+  deferFollowUp,
+  followUpCalendar,
   day,
   active,
   validate,
@@ -86,6 +88,55 @@ test("six reply scenes in five languages", () => {
       assert.doesNotMatch(reply, /\{(product|name)\}/);
     }
   }
+});
+
+test("rescheduling uses tomorrow from the current date and leaves other records alone", () => {
+  const original = [{ ...lead, due: "2023-12-01" }, { ...lead, id: "other" }];
+  for (const [today, tomorrow] of [
+    ["2024-02-28", "2024-02-29"],
+    ["2024-02-29", "2024-03-01"],
+    ["2024-12-31", "2025-01-01"],
+  ]) {
+    const changed = deferFollowUp(original, lead.id, today);
+    assert.deepEqual(changed[0], { ...lead, due: tomorrow });
+    assert.equal(changed[1], original[1]);
+    assert.equal(original[0].due, "2023-12-01");
+  }
+  const moved = deferFollowUp([lead], lead.id, lead.due);
+  assert.equal(moved[0].due, "2025-02-15");
+  assert.equal(due(moved[0], lead.due), false);
+});
+
+test("rescheduling ignores missing, future, unscheduled and inactive contacts", () => {
+  for (const change of [
+    { stage: "won" },
+    { stage: "paused" },
+    { due: "" },
+    { due: "2025-02-15" },
+    { permission: "blocked" },
+    { id: "different" },
+  ]) {
+    const original = [{ ...lead, ...change }];
+    assert.equal(deferFollowUp(original, lead.id, lead.due), original);
+  }
+});
+
+test("follow-up calendar aggregates overdue and today's contacts, keeping all contact fields private", () => {
+  const records = [
+    { ...lead, id: "example-next", due: "2025-02-17" },
+    { ...lead, id: "example-overdue", due: "2025-02-01", note: "Private note" },
+    lead,
+    { ...lead, stage: "paused" },
+    { ...lead, stage: "won" },
+    { ...lead, permission: "blocked" },
+    { ...lead, due: "" },
+  ];
+  const text = followUpCalendar(records, "en", lead.due);
+  assert.equal(text.match(/BEGIN:VEVENT/g).length, 2);
+  assert.match(text, /DTSTART;VALUE=DATE:20250214[\s\S]*?2 follow-ups[\s\S]*?20250217[\s\S]*?1 follow-up\r\n/);
+  assert.doesNotMatch(text, /20250201|example|sample|mugs|email|private note/i);
+  assert.match(followUpCalendar(records, "zh", lead.due), /跟进 2 位客户/);
+  assert.equal(followUpCalendar(records.slice(3), "en", lead.due), "");
 });
 
 test("four sourcing briefs keep buyer and supplier drafts aligned", () => {

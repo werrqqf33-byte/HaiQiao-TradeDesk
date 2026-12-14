@@ -245,6 +245,16 @@ function due(c, today = day()) {
   return Boolean(active(c) && c.due && c.due <= today);
 }
 
+function deferFollowUp(leads, id, today = day()) {
+  const lead = leads.find((c) => c.id === id);
+  if (!lead || !due(lead, today)) return leads;
+  // Treat the local day as a calendar date, even across a daylight-saving change.
+  const tomorrow = new Date(today + "T00:00:00Z");
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const next = tomorrow.toISOString().slice(0, 10);
+  return leads.map((c) => (c === lead ? { ...c, due: next } : c));
+}
+
 function replyText(c, lang, scene) {
   if (c.permission === "blocked") return "";
   const p = phrases[lang];
@@ -267,13 +277,11 @@ function csvText(leads) {
   );
 }
 
-function calendar(posts) {
-  const time = (d) => new Date(d).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
-  const safe = (s) =>
-    s
-      .replace(/\\/g, "\\\\")
-      .replace(/\r\n?|\n/g, "\\n")
-      .replace(/[,;]/g, (m) => "\\" + m);
+function calendarTime(d) {
+  return new Date(d).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+}
+
+function encodeCalendar(events) {
   function fold(line) {
     let out = "",
       size = 0;
@@ -289,14 +297,60 @@ function calendar(posts) {
     }
     return out;
   }
-  const rows = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HaiQiao//Trade Desk//EN"];
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//HaiQiao//Trade Desk//EN",
+    ...events,
+    "END:VCALENDAR",
+    "",
+  ].map(fold).join("\r\n");
+}
+
+// Share only a daily count with the calendar. Contact fields and IDs stay here.
+function followUpCalendar(leads, lang = "zh", today = day()) {
+  const counts = new Map();
+  for (const c of leads) {
+    if (!active(c) || !c.due) continue;
+    const date = c.due < today ? today : c.due;
+    counts.set(date, (counts.get(date) || 0) + 1);
+  }
+  if (!counts.size) return "";
+  const rows = [];
+  const stamp = calendarTime(Date.now());
+  for (const day of [...counts.keys()].sort()) {
+    const date = day.replaceAll("-", "");
+    const n = counts.get(day);
+    const label = lang === "en"
+      ? "HaiQiao · " + n + (n === 1 ? " follow-up" : " follow-ups")
+      : "海桥 · 跟进 " + n + " 位客户";
+    rows.push(
+      "BEGIN:VEVENT",
+      "UID:followups-" + date + "@haiqiao.invalid",
+      "DTSTAMP:" + stamp,
+      "DTSTART;VALUE=DATE:" + date,
+      "TRANSP:TRANSPARENT",
+      "SUMMARY:" + label,
+      "END:VEVENT",
+    );
+  }
+  return encodeCalendar(rows);
+}
+
+function calendar(posts) {
+  const safe = (s) =>
+    s
+      .replace(/\\/g, "\\\\")
+      .replace(/\r\n?|\n/g, "\\n")
+      .replace(/[,;]/g, (m) => "\\" + m);
+  const rows = [];
   for (const p of posts.filter((p) => !p.done)) {
     rows.push(
       "BEGIN:VEVENT",
       "UID:" + p.id + "@haiqiao.invalid",
-      "DTSTAMP:" + time(Date.now()),
-      "DTSTART:" + time(p.at),
-      "DTEND:" + time(+new Date(p.at) + 900000),
+      "DTSTAMP:" + calendarTime(Date.now()),
+      "DTSTART:" + calendarTime(p.at),
+      "DTEND:" + calendarTime(+new Date(p.at) + 900000),
       "SUMMARY:" + safe(p.channel + " · " + p.product),
       "DESCRIPTION:" + safe(p.content),
       "BEGIN:VALARM",
@@ -307,7 +361,7 @@ function calendar(posts) {
       "END:VEVENT",
     );
   }
-  return [...rows, "END:VCALENDAR", ""].map(fold).join("\r\n");
+  return encodeCalendar(rows);
 }
 
 // Import only this edition's explicit schema. No merging with other stores.
@@ -385,6 +439,8 @@ if (typeof module !== "undefined" && module.exports) {
     validate,
     day,
     due,
+    deferFollowUp,
+    followUpCalendar,
     active,
     phrases,
   };
